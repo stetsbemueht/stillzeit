@@ -16,4 +16,16 @@ Das Tagesprotokoll erfasst auch Windeln, Zufütterung und Pumpmengen. Wochenansi
 
 > **Notfallzettel aufbewahren.** Ohne entsperrbares Handy oder passenden Schlüssel können die Daten dauerhaft verloren sein.
 
+## Technologien
+
+| Bereich | Werkzeuge |
+| --- | --- |
+| Oberfläche | React, TypeScript, Vite, Lucide |
+| Server und Datenbank | Cloudflare Workers und D1 |
+| Anmeldung und Verschlüsselung | SimpleWebAuthn, Web Crypto mit AES-GCM und HKDF |
+| Offline und Eingaben | IndexedDB, Service Worker, Luxon, Zod, jsQR, qrcode |
+| Tests | Vitest, Playwright, GitHub Actions |
+
+[SBOM und Lizenzen je Release](https://github.com/stetsbemueht/stillzeit/releases) · [Änderungen](CHANGELOG.md)
+
 [Sicherung und Gerätewechsel](docs/betrieb.md) · [Datenschutz](SECURITY.md) · [Entwicklung](CONTRIBUTING.md) · [Technik](TECHNIK.md)

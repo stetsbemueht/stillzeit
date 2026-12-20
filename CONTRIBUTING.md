@@ -24,7 +24,7 @@ npm run verify
 git diff --cached --check
 ```
 
-`verify` prüft Typen, Lint, Unit-Tests, Build, Worker-Paketierung und Browserabläufe. Port 8788 freihalten. Die Tests setzen nur `.wrangler/e2e` zurück. Entwicklungsdaten liegen in `.wrangler/state`.
+`verify` prüft Typen, Lint, Unit-Tests, Build, Worker-Paketierung, SBOM und Browserabläufe. Port 8788 freihalten. Die Tests setzen nur `.wrangler/e2e` zurück. Entwicklungsdaten liegen in `.wrangler/state`.
 
 | Aufgabe | Dateien |
 | --- | --- |
@@ -34,3 +34,13 @@ git diff --cached --check
 | API und Datenbank | `worker/index.ts`, `migrations/` |
 
 Nur synthetische Testdaten verwenden. [Prüfplan](ABNAHME.md) · [Veröffentlichung](docs/betrieb.md#updates)
+
+## GitHub und Releases
+
+GitHub Actions prüft Pull Requests und Änderungen auf `main`. Dependabot schlägt wöchentlich Updates für npm und GitHub Actions vor. Sicherheitsupdates werden separat vorgeschlagen.
+
+1. Version mit `npm version patch --no-git-tag-version` erhöhen und [Changelog](CHANGELOG.md) ergänzen.
+2. Änderungen auf `main` übernehmen und die Tests abwarten.
+3. Ein GitHub-Release mit passendem Tag wie `v0.1.0` veröffentlichen. Die Aktion hängt die CycloneDX-SBOM und die Lizenzübersicht an.
+
+`npm run sbom` erzeugt beide Dateien lokal in `release/`. Grundlage ist die vollständige npm-Lockdatei inklusive Testwerkzeugen und optionalen Paketen. Ein GitHub-Release ändert die Cloudflare-Installation nicht.

@@ -13,6 +13,22 @@ Stillzeit nutzt React und TypeScript im Browser sowie einen Cloudflare Worker mi
 [Schutzgrenzen](SECURITY.md) · [Entwicklung](CONTRIBUTING.md)
 
 <details>
+<summary>Bibliotheken und Lizenzen</summary>
+
+| Direkte Pakete | Aufgabe | Lizenz laut npm |
+| --- | --- | --- |
+| react, react-dom | Oberfläche | MIT |
+| @simplewebauthn/browser, @simplewebauthn/server | Passkeys | MIT |
+| idb-keyval | Lokaler Speicher | Apache-2.0 |
+| jsqr, qrcode | QR-Codes lesen und erzeugen | Apache-2.0, MIT |
+| lucide-react | Symbole | ISC, für übernommene Feather-Symbole zusätzlich MIT |
+| luxon, zod | Zeiten und Eingabeprüfung | MIT |
+
+Die [Release-Dateien](https://github.com/stetsbemueht/stillzeit/releases) enthalten alle Paketversionen und ihre Lizenzangaben aus der Lockdatei. Die Lizenztexte liegen in den jeweiligen Paketen.
+
+</details>
+
+<details>
 <summary>Anmeldung und sichtbare Metadaten</summary>
 
 Passkeys berechtigen einen Zugang zum Abruf verschlüsselter Pakete. Nur der zusätzlich freigegebene Schlüssel öffnet Inhalte. Der Betreiber kann Zugänge sperren und neu einrichten. Er verfügt über keinen eingebauten Entschlüsselungsschlüssel. D1 enthält zwei vorab erzeugte, zufällige Benutzerkennungen. Pro Slot ist ein auffindbares Credential aktiv. Zur Authentifizierung dienen [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) und WebAuthn mit erforderlicher Nutzerverifikation, festem Origin und RP-ID.
