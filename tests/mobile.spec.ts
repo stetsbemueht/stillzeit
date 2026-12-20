@@ -532,12 +532,18 @@ test('Zugang und Abgleich mit zwei Handys', async ({ browser, request }) => {
   expect(single.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBe(2)
   await a.setViewportSize({ width: 360, height: 740 })
   await click(a, 'Schließen')
+  // Nach dem schnellen Wechsel aus der Druckansicht kann „Rückgängig“
+  // noch über den unteren Aktionen im Datenschutzbereich liegen.
+  await expect(a.locator('.toast')).toHaveCount(0, { timeout: 15000 })
   await click(a, 'Datenschutz')
   const download = a.waitForEvent('download')
   await click(a, 'Verschlüsselte Sicherung erstellen')
   const file = readFileSync(await (await download).path(), 'utf8')
   for (const s of [secret, marker, 'cred', 'sessions']) expect(file.includes(s)).toBe(false)
   await click(a, 'Schlüssel wechseln')
+  await a
+    .getByRole('button', { name: 'Abbrechen', exact: true })
+    .evaluate((button) => button.scrollIntoView({ block: 'center' }))
   await click(a, 'Abbrechen')
   expect(head()).toBeGreaterThan(0)
   await click(a, 'Schlüssel wechseln')
