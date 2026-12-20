@@ -1,0 +1,48 @@
+{
+  "name": "stillzeit",
+  "description": "Privates Stillprotokoll für zwei Elternteile mit Offline-Modus, Passkeys und verschlüsseltem Abgleich.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && wrangler dev --local -c local.jsonc --port 8787",
+    "migrate": "wrangler d1 migrations apply stillzeit --local -c local.jsonc",
+    "build": "vite build && node scripts/cache.mjs",
+    "check": "tsc --noEmit",
+    "lint": "eslint src worker tests",
+    "test": "vitest run tests/unit.test.ts",
+    "e2e": "playwright test",
+    "verify": "npm run check && npm run lint && npm test && npm run build && npm run dry && npm run e2e",
+    "check:live": "node scripts/check-live.mjs",
+    "dry": "wrangler deploy --dry-run",
+    "invite": "node scripts/invite.mjs",
+    "reset": "node scripts/invite.mjs --reset"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
+    "idb-keyval": "6.3.0",
+    "jsqr": "1.4.0",
+    "lucide-react": "1.94.0",
+    "luxon": "3.7.2",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@playwright/test": "1.66.1",
+    "@resvg/resvg-js": "2.6.2",
+    "@types/luxon": "3.7.6",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "wrangler": "4.176.0"
+  }
+}
