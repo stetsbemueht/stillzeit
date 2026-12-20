@@ -1,127 +1,64 @@
-# Installation
+# Stillzeit installieren
 
-[Übersicht](../README.md) · [Handys einrichten](handbuch.md) · [Bestehende Instanz aktualisieren](betrieb.md#updates)
+**App schon eingerichtet?** Direkt zu [Handys verbinden](handbuch.md) oder [Updates](betrieb.md#updates). Die vorhandene Datenbank und Konfiguration behalten.
 
-Für die Bedienung auf dem Handy genügt die Adresse der eingerichteten App. Diese Anleitung richtet sich an die Person, die Stillzeit betreibt. Ein GitHub-Repository allein führt den Worker und die Datenbank nicht aus.
+## Vorbereitung
 
-## 1. Projekt vorbereiten
+Git, Node.js 26 und npm 11 installieren. In PowerShell bei Bedarf `npm.cmd` und `npx.cmd` verwenden.
 
-Du brauchst Git, Node.js mit npm und ein privates Terminal. Die folgenden Beispiele verwenden PowerShell, Node.js 26.13.1 und npm 11. Die Werkzeuge Wrangler und Playwright werden aus dem Projekt installiert. Unter macOS oder Linux `npm` und `npx` anstelle von `npm.cmd` und `npx.cmd` verwenden.
-
-```powershell
+```sh
 git clone https://github.com/stetsbemueht/stillzeit.git
-Set-Location stillzeit
-npm.cmd ci
-npx.cmd playwright install chromium --only-shell
-npm.cmd run verify
+cd stillzeit
+npm ci
+npx playwright install chromium --only-shell
+npm run verify
 ```
 
-Der Testlauf benötigt einen freien Port 8788. Er verwendet synthetische Daten, virtuelle Passkeys und eine separate Testdatenbank. Der enthaltene Dry-Run veröffentlicht nichts. [Details zu Tests und Fehlern](../CONTRIBUTING.md).
+[Lokaler Test ohne Cloudflare](../CONTRIBUTING.md) · Für zwei Handys mit dem nächsten Schritt fortfahren.
 
-## 2. Betriebsart wählen
+## Cloudflare einrichten
 
-| Zweck | Konfiguration | Adresse | Datenbank |
-| --- | --- | --- | --- |
-| Lokaler Versuch | `local.jsonc` | `http://localhost:8787` | `.wrangler/state` |
-| Automatisierte Tests | `local.jsonc` mit eigener Testadresse | `http://localhost:8788` | `.wrangler/e2e`, wird zurückgesetzt |
-| Eigene Installation | `wrangler.production.jsonc` | `https://stillzeit.<subdomain>.workers.dev` | eigene Cloudflare D1 |
+Im Konto eine workers.dev-Subdomain einrichten. Zielkonto prüfen und für die **Neuinstallation** eine D1-Datenbank erstellen.
 
-### Lokaler Versuch
-
-```powershell
-npm.cmd run migrate
-npm.cmd run dev
+```sh
+npx wrangler login
+npx wrangler whoami
+npx wrangler d1 create stillzeit --jurisdiction=eu
 ```
 
-[http://localhost:8787](http://localhost:8787) öffnen. Genau diesen Host verwenden, da die App den Ursprung der Anmeldung prüft. In einem zweiten Terminal im Projektordner eine Einladung erzeugen.
+`wrangler.jsonc` als `wrangler.production.jsonc` kopieren. Nur die Kopie ändern und privat aufbewahren. Gültiges JSON ohne Kommentare verwenden.
 
-```powershell
-npm.cmd run invite -- --slot A --local
-```
-
-[Elternteil A einrichten](handbuch.md). Für B den Befehl mit `--slot B` in einem privaten Terminal ausführen und ein zweites Browserprofil verwenden. Nur Beispieldaten verwenden. Beim Wechsel zur produktiven Installation werden lokale Daten und Passkeys nicht übertragen.
-
-### Eigene Installation für zwei Handys
-
-> [!WARNING]
-> Nur für eine neue Instanz durchführen. Für eine bereits eingerichtete App die bisherige Datenbank, Adresse und lokale Konfiguration behalten. Bei einem neuen Checkout die vorhandene Konfiguration außerhalb von Git wiederherstellen und mit [Updates](betrieb.md#updates) fortfahren.
-
-Du brauchst ein Cloudflare-Konto, eine eingerichtete workers.dev-Subdomain und die Berechtigung, Worker, statische Dateien und D1 zu verwalten. Sichere den Zugang zum Betreiberkonto und dessen Wiederherstellungswege. Prüfe vorab die [Worker-Limits](https://developers.cloudflare.com/workers/platform/limits/) und [D1-Kosten](https://developers.cloudflare.com/d1/platform/pricing/).
-
-## 3. Konto auswählen und Datenbank anlegen
-
-```powershell
-npx.cmd wrangler login
-npx.cmd wrangler whoami
-```
-
-Prüfe das Zielkonto. Bei mehreren Konten die passende Konto-ID für alle weiteren Befehle in der aktuellen Sitzung festlegen.
-
-```powershell
-$env:CLOUDFLARE_ACCOUNT_ID = "DEINE_KONTO_ID"
-```
-
-Erst nach Prüfung des Kontos die Datenbank erstellen. Die [EU-Jurisdiktion](https://developers.cloudflare.com/d1/configuration/data-location/) bezieht sich auf D1. Daraus folgt keine Zusage über den Verarbeitungsort aller Worker-Anfragen.
-
-```powershell
-npx.cmd wrangler d1 create stillzeit --jurisdiction=eu
-```
-
-Die zurückgegebene Datenbank-ID aufbewahren. Falls Wrangler anbietet, die Projektkonfiguration automatisch zu ändern, die manuelle Einrichtung wählen. Die versionierte Vorlage bleibt frei von echten Kennungen.
-
-## 4. Produktionskonfiguration erstellen
-
-```powershell
-if (Test-Path -LiteralPath wrangler.production.jsonc) {
-  throw "Vorhandene Konfiguration prüfen und beibehalten."
-}
-Copy-Item -LiteralPath wrangler.jsonc -Destination wrangler.production.jsonc
-```
-
-Unter macOS oder Linux genügt `cp -n wrangler.jsonc wrangler.production.jsonc`. Ändere ausschließlich die Kopie. Die Datei trotz ihrer Endung als gültiges JSON ohne Kommentare speichern, damit auch die Live-Prüfung sie lesen kann.
-
-| Feld | Wert oder Beispiel |
+| Feld | Eintragen |
 | --- | --- |
-| `name` | `stillzeit` beibehalten |
-| `vars.ORIGIN` | `https://stillzeit.beispiel.workers.dev` ohne abschließenden Schrägstrich |
-| `vars.RP` | `stillzeit.beispiel.workers.dev` ohne Protokoll und Pfad |
-| `vars.DAYS` | `"30"` für die Sitzungsdauer auf bestätigten Privatgeräten, zulässig sind 1 bis 30 Tage |
-| `d1_databases[0].database_id` | Die UUID aus Schritt 3 anstelle der Platzhalter-ID |
-| `d1_databases[0].binding` und `database_name` | `DB` und `stillzeit` beibehalten |
+| `d1_databases[0].database_id` | UUID der neuen Datenbank |
+| `vars.ORIGIN` | `https://stillzeit.beispiel.workers.dev` |
+| `vars.RP` | `stillzeit.beispiel.workers.dev` |
 
-Ersetze beide Vorkommen von `CHANGE_ME` durch die Subdomain des Kontos. Der Worker prüft die Adressform in `worker/index.ts`. Eigene Domains und andere Worker-Namen erfordern Änderungen im Quellcode. Die Datei ist von Git ausgeschlossen. Eine private Kopie für den nächsten Rechner aufbewahren.
+`beispiel` durch die eigene Subdomain ersetzen. Worker-Name `stillzeit` und Bindung `DB` beibehalten. Bei mehreren Konten die passende Konto-ID über `CLOUDFLARE_ACCOUNT_ID` setzen.
 
-## 5. Migration prüfen und veröffentlichen
+## Veröffentlichen
 
-```powershell
-npx.cmd wrangler d1 migrations apply stillzeit --remote -c wrangler.production.jsonc
-npm.cmd run build
-npx.cmd wrangler deploy --dry-run -c wrangler.production.jsonc
+```sh
+npx wrangler d1 migrations apply stillzeit --remote -c wrangler.production.jsonc
+npx wrangler deploy --dry-run -c wrangler.production.jsonc
 ```
 
-Kontrolliere Datenbankbindung, Worker-Name, ORIGIN und RP. Falls im Konto schon ein Worker namens `stillzeit` besteht, zuerst seine Zuordnung klären. Der folgende Befehl veröffentlicht auf dem angegebenen Ziel.
+Zielkonto und Datenbank prüfen. Ein bestehender gleichnamiger Worker würde aktualisiert.
 
-```powershell
-npx.cmd wrangler deploy -c wrangler.production.jsonc
-npm.cmd run check:live
+```sh
+npx wrangler deploy -c wrangler.production.jsonc
+npm run check:live
 ```
 
-Die Live-Prüfung ruft die öffentliche Anmeldeseite auf, prüft die Zugriffssperre ohne Sitzung, startet eine Anmeldeanfrage und testet den Offline-Start. Sie registriert keinen Passkey. Bei einem Fehler App-Adresse und Konfiguration vergleichen. Automatische Änderungen an ausgeliefertem HTML oder JavaScript können die Dateiprüfung des Service Workers verhindern.
+## Einladungen
 
-## 6. Elternteile einladen
+In einem privaten Terminal **zuerst A einrichten**, danach den zweiten Befehl für B ausführen.
 
-Die folgenden Befehle einzeln im privaten, interaktiven Terminal starten. Die Codes sind 15 Minuten gültig. Zuerst A vollständig einrichten.
-
-```powershell
-npm.cmd run invite -- --slot A --remote
+```sh
+npm run invite -- --slot A --remote
+npm run invite -- --slot B --remote
 ```
 
-Für den zweiten Zugang erst dann eine Einladung ausstellen, wenn das zweite Handy bereit ist.
+Jeder Code gilt einmal für 15 Minuten. Ein neuer Code ersetzt den vorherigen ungenutzten Code desselben Zugangs. Terminal danach schließen.
 
-```powershell
-npm.cmd run invite -- --slot B --remote
-```
-
-Die Ausgabe enthält einen QR-Code und die gleichen Daten als Text. Terminal nach Verwendung schließen. Codes weder in Dateien umleiten noch teilen. Jede Neuausgabe entwertet den vorherigen ungenutzten Code dieses Zugangs. Bei einem bereits registrierten Zugang zuerst die [Hinweise zum Gerätewechsel](betrieb.md) lesen.
-
-**Weiter mit [Einrichtung auf beiden Handys](handbuch.md).** Anschließend den [Prüfplan](../ABNAHME.md) für die verwendeten Geräte durchgehen.
+**[Weiter zur Einrichtung beider Handys](handbuch.md)**

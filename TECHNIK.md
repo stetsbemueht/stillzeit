@@ -1,6 +1,19 @@
-# Aufbau und Schutzgrenzen
+# Technik
 
-## Vertrauensmodell
+Stillzeit nutzt React und TypeScript im Browser sowie einen Cloudflare Worker mit D1. Auf jedem Handy liegen verschlüsselte Daten in IndexedDB. Der Service Worker speichert nur geprüfte App-Dateien.
+
+| Vorgang | Verhalten |
+| --- | --- |
+| Anmeldung | WebAuthn prüft den Passkey für A oder B. Den Schlüssel für die Inhalte erhält das Gerät separat. |
+| Speichern | Das Handy verschlüsselt jede Änderung lokal und stellt sie in eine Warteschlange. |
+| Abgleich | Die App fragt im Vordergrund etwa alle zehn Sekunden Änderungen ab. Abweichende Revisionen können einen Konflikt auslösen. |
+| Timer | Beide Geräte berechnen das Ende aus den aktiven Abschnitten. Eine gemeinsame Ziel-ID verhindert doppelte automatische Abschlüsse. |
+| Update | Eine geprüfte Version wird beim Neuladen sichtbar. Offene Formularfelder vorher speichern. |
+
+[Schutzgrenzen](SECURITY.md) · [Entwicklung](CONTRIBUTING.md)
+
+<details>
+<summary>Anmeldung und sichtbare Metadaten</summary>
 
 Passkeys berechtigen einen Zugang zum Abruf verschlüsselter Pakete. Nur der zusätzlich freigegebene Schlüssel öffnet Inhalte. Der Betreiber kann Zugänge sperren und neu einrichten. Er verfügt über keinen eingebauten Entschlüsselungsschlüssel. D1 enthält zwei vorab erzeugte, zufällige Benutzerkennungen. Pro Slot ist ein auffindbares Credential aktiv. Zur Authentifizierung dienen [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server) und WebAuthn mit erforderlicher Nutzerverifikation, festem Origin und RP-ID.
 
@@ -8,7 +21,10 @@ Die öffentliche Anwendung enthält keine Fachdaten. `/api` und `/api/*` gehen [
 
 Der Server sieht die Zugangsslots, öffentlichen Passkey-Daten, technische Objekt- und Revisionskennungen, Versionsbezüge, Änderungsreihenfolge, Generation, Paketgrößen und -zeiten sowie die Zielzuordnung von Gerätefreigaben. Der Netzbetreiber sieht Verbindungsmetadaten. Häufigkeit und Muster können Rückschlüsse ermöglichen. Keine fachlichen Typ- oder Zeitindizes. Wiederkehrende Objektkennungen können korrelieren. Nutztexte bleiben reine Textknoten.
 
-## Formate der Version 1
+</details>
+
+<details>
+<summary>Datenformat und Verschlüsselung der Version 1</summary>
 
 - Binärwerte in Base64url ohne Padding. Zeiten im Fachmodell sind UTC-Epoch-Millisekunden. Lokale Darstellung mit Luxon und gemeinsamer Zone. In der Kalenderansicht kann ein Tag 23 oder 25 Stunden lang sein.
 - Protokoll-ID, Protokollschlüssel, Notfallschlüssel, Übergabeschlüssel, Paket-ID, Timer- und Einstellungs-ID sind unabhängige 32-Byte-Zufallswerte aus Web Crypto. Die zwei festen Objektkennungen stehen nur im verschlüsselten Prüfwert. Rotationen erhalten sie.
@@ -18,7 +34,10 @@ Der Server sieht die Zugangsslots, öffentlichen Passkey-Daten, technische Objek
 - `device` bindet die Credential-ID und einen zufälligen lokalen Salt. Der [PRF-Aufruf](https://www.w3.org/TR/webauthn-3/#prf-extension) erfolgt separat vom Serverlogin, mit lokal erzeugter Challenge. Keine PRF-Ausgabe wird serialisiert. Extension-Ergebnisse werden aus den an den Worker gesendeten Antworten entfernt. Im ausdrücklich gewählten Komfortmodus schützt ein direkt erzeugter nicht exportierbarer AES-GCM-Schlüssel die Gerätehülle. Ein kompromittiertes Browserprofil kann diesen Schlüssel verwenden. Beim temporären Modus gibt es keine Gerätehülle.
 - `backup` bindet pid und "1" sowie den gesamten Dateikopf als Zusatzdaten. Die Datei enthält `format: Stillzeit/1`, Meta mit Prüfung und Recovery-Hülle sowie eine einzelne Hülle über den vollständigen Bestand und die Zahl offener Änderungen. Das Entfernen oder Ändern einzelner verschlüsselter Einträge bricht die Authentifizierung. Der Import verarbeitet nur validierte Fachobjekte und ordnet die festen IDs des Ziels zu. Alte Authentifikatoren, Sitzungen und Einladungen werden weder gesichert noch eingespielt.
 
-## Änderungen und gleichzeitiger Betrieb
+</details>
+
+<details>
+<summary>Abgleich, Konflikte und automatischer Abschluss</summary>
 
 `src/store.ts` hält bestätigte Pakete, bekannte Revisionen, lokale Änderungen und Konflikte in einem IndexedDB-Datensatz. Geänderte Fassungen werden zuerst verschlüsselt, dann mit Warteschlange atomar gespeichert und erst danach angezeigt. Nicht gespeicherte Formularfelder leben nur im Arbeitsspeicher. Sperren oder Neuladen verwirft offene Formulare. Die Anwendung fordert eine exklusive Web-Lock pro Browserprofil an. Das gesamte lokale Abbild wird bei Änderungen neu geschrieben. Bei sehr großen Beständen beeinflusst das Laufzeit und Speicherverbrauch.
 
@@ -28,8 +47,13 @@ Rotation und Import schreiben geprüfte verschlüsselte Pakete zunächst in eine
 
 Der automatische Abschluss berechnet lokal den Zeitpunkt der zehnten aktiven Minute aus den gespeicherten Abschnitten. Für die gemeinsame Ziel-ID verwenden beide Geräte HKDF-SHA-256 über den Protokollschlüssel mit der zufälligen Ausgangsrevision als Salt und dem Kontext `stillzeit/v1/automatic-completion-id`. Die 32 Byte Ausgabe sind ausschließlich eine Objektkennung. Revisionen und Verschlüsselung der beiden Pakete bleiben unabhängig zufällig. Nur ein Abschluss kann die erwartete Timerrevision freigeben. Bei einer vom Server bereits übernommenen Pause, Korrektur oder Beendigung verwirft der Client den überholten automatischen Abschluss erst nach Abruf des neuen Standes. Manuelle Konflikte bleiben zur Prüfung erhalten.
 
-## Grenzen
+</details>
+
+<details>
+<summary>Grenzen, Updates und Cloudflare-Kosten</summary>
 
 Ein manipuliertes App-Update, Schadcode im entsperrten Profil, kompromittierte Geräte und ein übernommenes Deployment können Klartext auslesen. Ein böswilliger Server kann Daten zurückhalten, Reihenfolgen beeinflussen oder gültige alte Stände ausliefern. Es gibt kein externes Transparenzprotokoll. Nach Löschen des lokalen Speichers fehlen frühere Vergleichswerte. Ein Serverwiderruf löscht keine vorhandenen Offline-Kopien. Browser können Speicher bei Platzmangel verwerfen. Ein Notfallschlüssel allein rekonstruiert keine verlorenen Daten. Datei und Schlüssel getrennt sichern.
 
 Der Service Worker prüft die SHA-256-Werte der statischen Build-Dateien vor dem Cachen. API, URL-Parameter, Exporte und private Daten sind davon ausgenommen. Nach vollständiger Dateiprüfung aktiviert sich der neue Service Worker. Bereits geöffnete Seiten behalten ihren laufenden Code bis zum Neuladen. Für nachgeladene JavaScript-Module bleibt der vorherige App-Cache zusätzlich verfügbar. Die Hashes schützen nicht gegen einen ausgetauschten Service Worker. Kosten und Grenzen der Free-Tarife vor dem produktiven Einsatz und bei größeren Beständen anhand der [D1-Limits](https://developers.cloudflare.com/d1/platform/limits/) und [Preise](https://developers.cloudflare.com/d1/platform/pricing/) kontrollieren. Auf einem sichtbaren Gerät erfolgt nominell alle zehn Sekunden ein Abruf, ohne laufende serverseitige Messung.
+
+</details>
