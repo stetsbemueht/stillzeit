@@ -24,7 +24,7 @@
     "@simplewebauthn/server": "14.2.1",
     "idb-keyval": "6.3.0",
     "jsqr": "1.4.0",
-    "lucide-react": "1.94.0",
+    "lucide-react": "1.96.0",
     "luxon": "3.7.2",
     "qrcode": "1.5.4",
     "react": "19.3.1",
